@@ -1,1 +1,1121 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scalpin EA — Precision Trade Control</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            abyss: '#040d11',
+            slateTeal: '#07181f',
+            cardTeal: '#091f28',
+            panelTeal: '#0c2732',
+            cyanGlow: '#17e8f0',
+            tealAccent: '#0fb5bd',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Custom ambient grid and subtle radial glow for precision command aesthetic */
+    body {
+      background-color: #040d11;
+      color: #f0f9ff;
+      font-family: 'Inter', system-ui, sans-serif;
+      background-image:
+        radial-gradient(circle at 75% 10%, rgba(23, 232, 240, 0.14), transparent 42%),
+        radial-gradient(circle at 15% 65%, rgba(15, 181, 189, 0.08), transparent 45%),
+        linear-gradient(to right, rgba(23, 232, 240, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(23, 232, 240, 0.035) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    }
 
+    /* Custom range slider styling */
+    input[type="range"].ea-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #0d2b36;
+      height: 8px;
+      border-radius: 9999px;
+      outline: none;
+    }
+
+    input[type="range"].ea-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background: #17e8f0;
+      border: 2px solid #041319;
+      box-shadow: 0 0 12px rgba(23, 232, 240, 0.65);
+      cursor: pointer;
+    }
+
+    input[type="range"].ea-slider::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background: #17e8f0;
+      border: 2px solid #041319;
+      box-shadow: 0 0 12px rgba(23, 232, 240, 0.65);
+      cursor: pointer;
+    }
+
+    .chamfer-card {
+      clip-path: polygon(0 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 0 100%);
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-cyan-400/30 selection:text-cyan-200">
+  <!-- Main Mobile-First Container -->
+  <div id="app" class="mx-auto w-full max-w-md sm:max-w-lg min-h-screen flex flex-col px-4 pb-10">
+
+    <!-- Top Header Bar -->
+    <header class="sticky top-0 z-30 flex items-center justify-between py-3.5 border-b border-cyan-500/15 bg-[#040d11]/90 backdrop-blur-md">
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- Brand Emblem SVG -->
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400/20 via-teal-500/15 to-slate-900 border border-cyan-400/40 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(23,232,240,0.18)]">
+          <svg class="w-6 h-6 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2L3 7v10l9 5 9-5V7l-9-5z" stroke-linejoin="round" />
+            <path d="M8 13l3 3 5-6" stroke-linecap="round" stroke-linejoin="round" class="text-cyan-400" />
+          </svg>
+        </div>
+        <div class="truncate">
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-base sm:text-lg tracking-tight text-white truncate">Scalpin EA</span>
+            <span class="px-1.5 py-0.5 text-[10px] font-mono uppercase rounded bg-cyan-400/15 text-cyan-300 border border-cyan-400/30">UI Demo</span>
+          </div>
+          <p class="text-[10px] sm:text-[11px] font-mono tracking-[0.16em] text-cyan-300/75 uppercase truncate">
+            Precision Trade Control
+          </p>
+        </div>
+      </div>
+
+      <!-- Status & Mode Indicators -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button
+          id="btn-ambient-toggle"
+          type="button"
+          title="Toggle Telemetry Glow"
+          aria-label="Toggle Telemetry Glow"
+          class="w-9 h-9 rounded-full bg-[#091f28] border border-cyan-500/25 flex items-center justify-center text-cyan-200 hover:border-cyan-400/60 transition cursor-pointer"
+        >
+          <svg id="icon-moon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+        </button>
+
+        <div
+          id="status-pill"
+          class="h-9 px-2.5 rounded-full bg-[#091f28] border border-cyan-500/25 flex items-center gap-1.5 text-[11px] font-mono text-slate-300"
+        >
+          <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.8)]"></span>
+          <span id="status-label" class="hidden xs:inline sm:inline">STANDBY</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Simulation / UI Demo Disclaimer Banner -->
+    <div class="mt-3 rounded-xl bg-cyan-950/35 border border-cyan-400/25 px-3.5 py-2.5 flex items-start gap-2.5">
+      <svg class="w-4 h-4 text-cyan-300 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 16v-4M12 8h.01" stroke-linecap="round" />
+      </svg>
+      <p class="text-[11px] leading-relaxed text-cyan-100/80">
+        <strong class="font-semibold text-cyan-300">Command Center UI Mockup:</strong> Simulated interface for testing workflows, risk controls, and execution states. No live broker credentials or real trades are executed.
+      </p>
+    </div>
+
+    <!-- Hero Headline Section -->
+    <section class="mt-5">
+      <div class="flex items-center gap-2.5 mb-2.5">
+        <span class="h-[2px] w-7 bg-cyan-400 rounded-full"></span>
+        <span class="text-[11px] sm:text-xs font-mono tracking-[0.22em] text-cyan-300 uppercase font-semibold">
+          Precision Trade Control
+        </span>
+      </div>
+
+      <h1 class="text-4xl sm:text-[42px] font-black tracking-tight leading-[1.02] text-white uppercase">
+        Trade at<br />
+        the edge.
+      </h1>
+
+      <p class="mt-3 text-sm sm:text-[15px] leading-relaxed text-slate-300/90 max-w-md">
+        Precision control for your automated strategy. An uncompromising command center.
+      </p>
+
+      <!-- Top Step / Mode Pills (01 CONTROL, 02 ANALYZE, 03 EXECUTE) -->
+      <nav aria-label="Command modes" class="mt-5 grid grid-cols-3 gap-2">
+        <button
+          type="button"
+          data-mode-pill="control"
+          class="mode-pill py-2.5 px-2 rounded-lg border text-xs font-mono tracking-wider uppercase flex items-center justify-center gap-1.5 transition cursor-pointer bg-cyan-400/15 border-cyan-400 text-cyan-200 font-semibold shadow-[0_0_15px_rgba(23,232,240,0.16)]"
+        >
+          <span class="text-cyan-400 font-bold">01</span>
+          <span>Control</span>
+        </button>
+
+        <button
+          type="button"
+          data-mode-pill="analyze"
+          class="mode-pill py-2.5 px-2 rounded-lg border text-xs font-mono tracking-wider uppercase flex items-center justify-center gap-1.5 transition cursor-pointer bg-[#081b23] border-cyan-500/20 text-slate-400 hover:text-cyan-200 hover:border-cyan-400/40"
+        >
+          <span class="text-cyan-500/80 font-bold">02</span>
+          <span>Analyze</span>
+        </button>
+
+        <button
+          type="button"
+          data-mode-pill="execute"
+          class="mode-pill py-2.5 px-2 rounded-lg border text-xs font-mono tracking-wider uppercase flex items-center justify-center gap-1.5 transition cursor-pointer bg-[#081b23] border-cyan-500/20 text-slate-400 hover:text-cyan-200 hover:border-cyan-400/40"
+        >
+          <span class="text-cyan-500/80 font-bold">03</span>
+          <span>Execute</span>
+        </button>
+      </nav>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- AUTHENTICATION / ACCESS FLOW CARD (Step 01 & Step 02)                 -->
+    <!-- ===================================================================== -->
+    <section id="access-card" class="mt-6 relative rounded-2xl bg-gradient-to-b from-[#0b232e] to-[#07161e] border border-cyan-400/30 p-5 sm:p-6 shadow-[0_20px_50px_rgba(0,0,0,0.65)] overflow-hidden">
+      <!-- Subtle Watermark Badge in Corner -->
+      <div class="pointer-events-none select-none absolute -top-3 -right-4 w-32 h-32 rounded-full border border-cyan-400/15 bg-cyan-400/5 flex items-center justify-center rotate-12">
+        <span class="font-black text-2xl tracking-widest text-cyan-300/15">SCAL</span>
+      </div>
+
+      <p class="text-[11px] font-mono tracking-[0.2em] text-cyan-300/90 uppercase font-semibold">
+        Authorized Client Access
+      </p>
+
+      <h2 class="mt-1 text-2xl sm:text-[26px] font-extrabold tracking-tight text-white">
+        Secure access
+      </h2>
+
+      <p class="mt-1.5 text-xs sm:text-sm leading-relaxed text-slate-300/85">
+        Connect a registered trading account. The access code is issued by your administrator.
+      </p>
+
+      <!-- Progress Step Bar -->
+      <div class="mt-5">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div id="prog-bar-1" class="h-1.5 rounded-full bg-cyan-400 shadow-[0_0_10px_rgba(23,232,240,0.6)] transition-all duration-300"></div>
+          <div id="prog-bar-2" class="h-1.5 rounded-full bg-slate-700/80 transition-all duration-300"></div>
+        </div>
+        <div class="mt-2.5 flex items-center justify-between text-xs font-mono">
+          <span id="step-indicator-text" class="text-cyan-300 font-semibold">01 / Environment</span>
+          <span id="step-summary-badge" class="text-slate-400 text-[11px]">Step 1 of 2</span>
+        </div>
+      </div>
+
+      <!-- Inline Feedback Alert Box (No native alert/confirm) -->
+      <div id="form-feedback" class="hidden mt-4 rounded-xl px-3.5 py-2.5 text-xs border flex items-start gap-2" role="alert">
+        <svg class="w-4 h-4 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span id="form-feedback-text"></span>
+      </div>
+
+      <!-- STEP 01: ENVIRONMENT -->
+      <div id="step-1-panel" class="mt-5 space-y-5">
+        <!-- Broker Selector -->
+        <div>
+          <label for="broker-select" class="block text-sm font-semibold text-white mb-2">
+            Broker
+          </label>
+          <div class="relative">
+            <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-cyan-400">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9.5z" stroke-linejoin="round" />
+              </svg>
+            </span>
+            <select
+              id="broker-select"
+              class="w-full pl-10 pr-10 py-3.5 rounded-xl bg-[#071922] border border-cyan-500/30 text-sm text-white focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20 transition appearance-none cursor-pointer"
+            >
+              <option value="" disabled selected>Select broker</option>
+              <option value="Exness">Exness</option>
+              <option value="IC Markets">IC Markets</option>
+              <option value="Pepperstone">Pepperstone</option>
+              <option value="XM Global">XM Global</option>
+              <option value="FP Markets">FP Markets</option>
+              <option value=" Vantage Markets">Vantage Markets</option>
+            </select>
+            <span class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+          </div>
+        </div>
+
+        <!-- Platform Selector -->
+        <div>
+          <label for="platform-select" class="block text-sm font-semibold text-white mb-2">
+            Platform
+          </label>
+          <div class="relative">
+            <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-cyan-400">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 2L2 12l10 10 10-10L12 2z" />
+              </svg>
+            </span>
+            <select
+              id="platform-select"
+              class="w-full pl-10 pr-10 py-3.5 rounded-xl bg-[#071922] border border-cyan-500/30 text-sm text-white focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20 transition appearance-none cursor-pointer"
+            >
+              <option value="" disabled selected>Select platform</option>
+              <option value="MetaTrader 5">MetaTrader 5</option>
+              <option value="MetaTrader 4">MetaTrader 4</option>
+              <option value="cTrader Bridge (Sim)">cTrader Bridge (Sim)</option>
+            </select>
+            <span class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+          </div>
+        </div>
+
+        <!-- Target Environment Grid -->
+        <div>
+          <p class="text-sm font-semibold text-white mb-2.5">
+            Where is the bot running?
+          </p>
+          <div id="env-grid" class="grid grid-cols-2 gap-3">
+            <!-- Windows -->
+            <button
+              type="button"
+              data-env="Windows"
+              class="env-btn p-4 rounded-xl bg-[#071922] border border-cyan-500/25 hover:border-cyan-400/50 flex flex-col items-center justify-center gap-2 transition cursor-pointer"
+            >
+              <svg class="w-5 h-5 text-slate-200" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M3 5.5L10.5 4.4v7.1H3V5.5zm8.5-1.2L21 3v8.5h-9.5V4.3zM3 12.5h7.5v7.1L3 18.5v-6zm8.5 0H21V21l-9.5-1.3v-7.2z" />
+              </svg>
+              <span class="text-xs font-medium text-slate-200">Windows</span>
+            </button>
+
+            <!-- macOS -->
+            <button
+              type="button"
+              data-env="macOS"
+              class="env-btn p-4 rounded-xl bg-[#071922] border border-cyan-500/25 hover:border-cyan-400/50 flex flex-col items-center justify-center gap-2 transition cursor-pointer"
+            >
+              <svg class="w-5 h-5 text-slate-200" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z" />
+              </svg>
+              <span class="text-xs font-medium text-slate-200">macOS</span>
+            </button>
+
+            <!-- iOS -->
+            <button
+              type="button"
+              data-env="iOS"
+              class="env-btn p-4 rounded-xl bg-[#071922] border border-cyan-500/25 hover:border-cyan-400/50 flex flex-col items-center justify-center gap-2 transition cursor-pointer"
+            >
+              <svg class="w-5 h-5 text-slate-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="6" y="2" width="12" height="20" rx="2.5" />
+                <path d="M11 18h2" stroke-linecap="round" />
+              </svg>
+              <span class="text-xs font-medium text-slate-200">iOS</span>
+            </button>
+
+            <!-- Android -->
+            <button
+              type="button"
+              data-env="Android"
+              class="env-btn p-4 rounded-xl bg-[#071922] border border-cyan-500/25 hover:border-cyan-400/50 flex flex-col items-center justify-center gap-2 transition cursor-pointer"
+            >
+              <svg class="w-5 h-5 text-slate-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M7 10h10v7a2 2 0 01-2 2H9a2 2 0 01-2-2v-7z" />
+                <path d="M8 10a4 4 0 018 0" />
+                <path d="M9 5L7.5 3M15 5l1.5-2" stroke-linecap="round" />
+                <circle cx="10" cy="8" r="0.7" fill="currentColor" />
+                <circle cx="14" cy="8" r="0.7" fill="currentColor" />
+              </svg>
+              <span class="text-xs font-medium text-slate-200">Android</span>
+            </button>
+          </div>
+          <p id="env-note" class="mt-2 text-[11px] text-slate-400">
+            Select target runtime environment for session routing.
+          </p>
+        </div>
+
+        <!-- Continue to Step 02 Button -->
+        <button
+          id="btn-to-step-2"
+          type="button"
+          class="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-cyan-400 to-teal-300 text-slate-950 font-bold text-sm tracking-wide shadow-[0_0_24px_rgba(23,232,240,0.35)] hover:brightness-105 active:scale-[0.99] transition flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <span>Continue to Identity</span>
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- STEP 02: IDENTITY -->
+      <div id="step-2-panel" class="hidden mt-5 space-y-4">
+        <!-- Selected Environment Pill Summary -->
+        <div class="rounded-xl bg-[#071922]/90 border border-cyan-500/20 px-3.5 py-2.5 flex items-center justify-between text-xs font-mono">
+          <div class="truncate">
+            <span class="text-slate-400">ENV:</span>
+            <span id="summary-env-text" class="text-cyan-300 font-semibold ml-1">Exness • MT5 • iOS</span>
+          </div>
+          <button
+            id="btn-quick-demo-fill"
+            type="button"
+            class="text-[11px] text-cyan-300 underline hover:text-cyan-200 shrink-0 ml-2 cursor-pointer"
+          >
+            Fill Demo ID
+          </button>
+        </div>
+
+        <!-- Account Number -->
+        <div>
+          <label for="account-input" class="block text-sm font-semibold text-white mb-1.5">
+            Account number
+          </label>
+          <div class="relative">
+            <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-cyan-400 font-mono font-bold text-base">
+              #
+            </span>
+            <input
+              id="account-input"
+              type="text"
+              inputmode="numeric"
+              placeholder="Account number (e.g. 20498112)"
+              class="w-full pl-9 pr-4 py-3.5 rounded-xl bg-[#071922] border border-cyan-500/30 text-sm font-mono text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20 transition"
+            />
+          </div>
+        </div>
+
+        <!-- Server -->
+        <div>
+          <label for="server-input" class="block text-sm font-semibold text-white mb-1.5">
+            Server
+          </label>
+          <div class="relative">
+            <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-cyan-400">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" stroke-linejoin="round" />
+              </svg>
+            </span>
+            <input
+              id="server-input"
+              type="text"
+              placeholder="Server (e.g. Exness-MT5Real7)"
+              class="w-full pl-10 pr-4 py-3.5 rounded-xl bg-[#071922] border border-cyan-500/30 text-sm font-mono text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20 transition"
+            />
+          </div>
+        </div>
+
+        <!-- Access Code -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="access-code-input" class="block text-sm font-semibold text-white">
+              Access code
+            </label>
+            <span class="text-[11px] font-mono text-cyan-300/75">Any code works in UI Demo</span>
+          </div>
+          <div class="relative">
+            <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-emerald-400">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07" stroke-linecap="round" />
+              </svg>
+            </span>
+            <input
+              id="access-code-input"
+              type="password"
+              placeholder="Access code"
+              class="w-full pl-10 pr-16 py-3.5 rounded-xl bg-[#071922] border border-cyan-500/30 text-sm font-mono text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20 transition"
+            />
+            <button
+              id="btn-toggle-code"
+              type="button"
+              class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-cyan-300 hover:text-cyan-100 px-1.5 py-1 rounded cursor-pointer"
+            >
+              Show
+            </button>
+          </div>
+        </div>
+
+        <!-- Back Button -->
+        <button
+          id="btn-back-step-1"
+          type="button"
+          class="w-full py-3.5 px-5 rounded-xl bg-[#081d26] border border-cyan-500/25 text-slate-200 font-semibold text-sm hover:border-cyan-400/50 transition flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <span>← Back</span>
+        </button>
+
+        <!-- Sign In Button -->
+        <button
+          id="btn-sign-in"
+          type="button"
+          class="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-cyan-400 to-teal-300 text-slate-950 font-bold text-sm tracking-wide shadow-[0_0_24px_rgba(23,232,240,0.35)] hover:brightness-105 active:scale-[0.99] transition flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <span>Sign in</span>
+          <span class="w-5 h-5 rounded bg-slate-950/15 flex items-center justify-center">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path d="M7 17L17 7M17 7H8M17 7v9" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+        </button>
+
+        <p class="pt-1 text-center text-xs text-slate-400">
+          Use the access code from your administrator.
+        </p>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SIMULATED COMMAND CENTER DASHBOARD (Post Sign-In)                    -->
+    <!-- ===================================================================== -->
+    <section id="dashboard-view" class="hidden mt-6 space-y-4">
+      <!-- Connected Session Banner -->
+      <div class="rounded-2xl bg-gradient-to-r from-[#0b2733] to-[#081b23] border border-cyan-400/35 p-4 shadow-[0_14px_35px_rgba(0,0,0,0.5)]">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span class="text-[11px] font-mono uppercase tracking-wider text-emerald-300 font-semibold">
+                Simulated Session Active
+              </span>
+            </div>
+            <h2 id="dash-session-title" class="mt-1 text-base font-bold text-white font-mono">
+              #20498112 • Exness-MT5Real7
+            </h2>
+            <p id="dash-env-subtitle" class="text-xs text-slate-300/80 mt-0.5">
+              Broker: Exness • Platform: MetaTrader 5 • Runtime: iOS
+            </p>
+          </div>
+          <button
+            id="btn-disconnect"
+            type="button"
+            class="px-3 py-2 rounded-xl bg-slate-900/80 border border-rose-400/35 text-rose-300 text-xs font-mono hover:bg-rose-950/40 transition shrink-0 cursor-pointer"
+          >
+            Sign Out
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Summary Strip -->
+      <div class="grid grid-cols-3 gap-2.5">
+        <div class="rounded-xl bg-[#081c24] border border-cyan-500/20 p-3">
+          <p class="text-[10px] font-mono uppercase text-slate-400">Sim Equity</p>
+          <p id="kpi-equity" class="mt-1 text-sm sm:text-base font-bold font-mono text-white">$12,480.50</p>
+          <p class="text-[10px] font-mono text-emerald-400 mt-0.5">+4.82% (Mock)</p>
+        </div>
+
+        <div class="rounded-xl bg-[#081c24] border border-cyan-500/20 p-3">
+          <p class="text-[10px] font-mono uppercase text-slate-400">Sim Win Rate</p>
+          <p id="kpi-winrate" class="mt-1 text-sm sm:text-base font-bold font-mono text-cyan-300">68.4%</p>
+          <p class="text-[10px] font-mono text-slate-400 mt-0.5">142 Sim Trades</p>
+        </div>
+
+        <div class="rounded-xl bg-[#081c24] border border-cyan-500/20 p-3">
+          <p class="text-[10px] font-mono uppercase text-slate-400">Engine State</p>
+          <p id="kpi-engine" class="mt-1 text-sm sm:text-base font-bold font-mono text-emerald-400">ARMED</p>
+          <p id="kpi-pair" class="text-[10px] font-mono text-cyan-200/80 mt-0.5">XAUUSD • M1</p>
+        </div>
+      </div>
+
+      <!-- TAB 01: CONTROL -->
+      <div id="tab-panel-control" class="dash-tab-panel rounded-2xl bg-[#081b23] border border-cyan-500/25 p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <span class="text-[10px] font-mono uppercase tracking-widest text-cyan-400">01 / Control</span>
+            <h3 class="text-base font-bold text-white">Strategy & Risk Parameters</h3>
+          </div>
+          <button
+            id="btn-toggle-bot-armed"
+            type="button"
+            class="px-3.5 py-2 rounded-xl bg-emerald-400/15 border border-emerald-400/50 text-emerald-300 font-mono text-xs font-bold hover:bg-emerald-400/25 transition cursor-pointer"
+          >
+            BOT ARMED
+          </button>
+        </div>
+
+        <!-- Symbol & Timeframe -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="sim-symbol" class="block text-xs font-mono text-slate-300 mb-1.5">Instrument</label>
+            <select id="sim-symbol" class="w-full px-3 py-2.5 rounded-xl bg-[#06151c] border border-cyan-500/25 text-xs font-mono text-white focus:outline-none focus:border-cyan-400">
+              <option value="XAUUSD">XAUUSD (Gold)</option>
+              <option value="EURUSD">EURUSD</option>
+              <option value="GBPUSD">GBPUSD</option>
+              <option value="US30">US30 (Sim)</option>
+            </select>
+          </div>
+          <div>
+            <label for="sim-timeframe" class="block text-xs font-mono text-slate-300 mb-1.5">Timeframe</label>
+            <select id="sim-timeframe" class="w-full px-3 py-2.5 rounded-xl bg-[#06151c] border border-cyan-500/25 text-xs font-mono text-white focus:outline-none focus:border-cyan-400">
+              <option value="M1">M1 Scalper</option>
+              <option value="M5">M5 Momentum</option>
+              <option value="M15">M15 Swing</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Risk Per Trade Slider -->
+        <div>
+          <div class="flex items-center justify-between text-xs font-mono mb-1.5">
+            <span class="text-slate-300">Risk Per Trade (Simulated)</span>
+            <span id="risk-pct-label" class="text-cyan-300 font-bold">1.25%</span>
+          </div>
+          <input id="risk-slider" type="range" min="0.25" max="5.0" step="0.25" value="1.25" class="w-full ea-slider" />
+          <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-1">
+            <span>0.25% Conservative</span>
+            <span>2.50%</span>
+            <span>5.00% Aggressive</span>
+          </div>
+        </div>
+
+        <!-- Max Daily Drawdown & Lot Size -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-xl bg-[#06151c] border border-cyan-500/15 p-3">
+            <label for="max-dd-input" class="block text-[11px] font-mono text-slate-400">Max Daily DD (%)</label>
+            <input id="max-dd-input" type="number" step="0.5" min="1" max="25" value="4.0" class="mt-1 w-full bg-transparent text-sm font-mono font-bold text-white focus:outline-none" />
+          </div>
+          <div class="rounded-xl bg-[#06151c] border border-cyan-500/15 p-3">
+            <label for="base-lot-input" class="block text-[11px] font-mono text-slate-400">Base Lot Size</label>
+            <input id="base-lot-input" type="number" step="0.01" min="0.01" max="10" value="0.25" class="mt-1 w-full bg-transparent text-sm font-mono font-bold text-cyan-300 focus:outline-none" />
+          </div>
+        </div>
+
+        <!-- Guard Toggles -->
+        <div class="space-y-2 pt-1">
+          <label class="flex items-center justify-between rounded-xl bg-[#06151c] border border-cyan-500/15 px-3.5 py-2.5 cursor-pointer">
+            <span class="text-xs text-slate-200">High-Impact News Filter (Mock)</span>
+            <input id="toggle-news-filter" type="checkbox" checked class="accent-cyan-400 w-4 h-4 cursor-pointer" />
+          </label>
+          <label class="flex items-center justify-between rounded-xl bg-[#06151c] border border-cyan-500/15 px-3.5 py-2.5 cursor-pointer">
+            <span class="text-xs text-slate-200">Trailing Stop & Breakeven Lock</span>
+            <input id="toggle-trailing" type="checkbox" checked class="accent-cyan-400 w-4 h-4 cursor-pointer" />
+          </label>
+        </div>
+
+        <button
+          id="btn-apply-config"
+          type="button"
+          class="w-full py-3 rounded-xl bg-cyan-400/15 border border-cyan-400 text-cyan-200 font-mono text-xs font-bold uppercase tracking-wider hover:bg-cyan-400/25 transition cursor-pointer"
+        >
+          Apply Configuration to Sim Engine
+        </button>
+        <p id="config-saved-toast" class="hidden text-center text-xs font-mono text-emerald-300">
+          ✓ Simulated parameters updated.
+        </p>
+      </div>
+
+      <!-- TAB 02: ANALYZE -->
+      <div id="tab-panel-analyze" class="dash-tab-panel hidden rounded-2xl bg-[#081b23] border border-cyan-500/25 p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <span class="text-[10px] font-mono uppercase tracking-widest text-cyan-400">02 / Analyze</span>
+            <h3 class="text-base font-bold text-white">Simulated Equity & Telemetry</h3>
+          </div>
+          <span class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-cyan-400/10 text-cyan-300 border border-cyan-400/25">
+            Sample Data
+          </span>
+        </div>
+
+        <!-- SVG Equity Curve Chart -->
+        <div class="rounded-xl bg-[#06151c] border border-cyan-500/20 p-3">
+          <div class="flex items-center justify-between text-[11px] font-mono text-slate-400 mb-2">
+            <span>30-Session Mock Curve</span>
+            <span class="text-emerald-400 font-semibold">Max DD: 2.14%</span>
+          </div>
+          <svg id="equity-svg" viewBox="0 0 320 110" class="w-full h-28 overflow-visible">
+            <defs>
+              <linearGradient id="eqGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#17e8f0" stop-opacity="0.35" />
+                <stop offset="100%" stop-color="#17e8f0" stop-opacity="0.0" />
+              </linearGradient>
+            </defs>
+            <!-- Horizontal Grid Lines -->
+            <line x1="0" y1="22" x2="320" y2="22" stroke="rgba(23,232,240,0.08)" stroke-dasharray="3 3" />
+            <line x1="0" y1="55" x2="320" y2="55" stroke="rgba(23,232,240,0.08)" stroke-dasharray="3 3" />
+            <line x1="0" y1="88" x2="320" y2="88" stroke="rgba(23,232,240,0.08)" stroke-dasharray="3 3" />
+            <!-- Area Fill -->
+            <polygon points="0,92 40,84 80,88 120,66 160,58 200,62 240,36 280,28 320,14 320,108 0,108" fill="url(#eqGrad)" />
+            <!-- Line -->
+            <polyline
+              fill="none"
+              stroke="#17e8f0"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              points="0,92 40,84 80,88 120,66 160,58 200,62 240,36 280,28 320,14"
+            />
+            <!-- Endpoint Dot -->
+            <circle cx="320" cy="14" r="4" fill="#17e8f0" />
+          </svg>
+        </div>
+
+        <!-- Analytics Breakdown Metrics -->
+        <div class="grid grid-cols-2 gap-3 text-xs font-mono">
+          <div class="rounded-xl bg-[#06151c] border border-cyan-500/15 p-3">
+            <p class="text-slate-400 text-[11px]">Profit Factor (Sim)</p>
+            <p class="text-white font-bold text-base mt-0.5">2.18</p>
+          </div>
+          <div class="rounded-xl bg-[#06151c] border border-cyan-500/15 p-3">
+            <p class="text-slate-400 text-[11px]">Avg Spread Guard</p>
+            <p class="text-cyan-300 font-bold text-base mt-0.5">11 pts</p>
+          </div>
+          <div class="rounded-xl bg-[#06151c] border border-cyan-500/15 p-3">
+            <p class="text-slate-400 text-[11px]">Sharpe Ratio (Mock)</p>
+            <p class="text-emerald-400 font-bold text-base mt-0.5">1.94</p>
+          </div>
+          <div class="rounded-xl bg-[#06151c] border border-cyan-500/15 p-3">
+            <p class="text-slate-400 text-[11px]">Latency Heartbeat</p>
+            <p class="text-white font-bold text-base mt-0.5">18 ms</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 03: EXECUTE -->
+      <div id="tab-panel-execute" class="dash-tab-panel hidden rounded-2xl bg-[#081b23] border border-cyan-500/25 p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <span class="text-[10px] font-mono uppercase tracking-widest text-cyan-400">03 / Execute</span>
+            <h3 class="text-base font-bold text-white">Simulated Order Dispatch</h3>
+          </div>
+          <span class="text-[11px] font-mono text-cyan-300">Dry-Run Log</span>
+        </div>
+
+        <!-- Manual Simulated Signal Buttons -->
+        <div class="grid grid-cols-2 gap-3">
+          <button
+            id="btn-sim-buy"
+            type="button"
+            class="py-3 px-4 rounded-xl bg-emerald-500/15 border border-emerald-400/50 text-emerald-300 font-mono text-xs font-bold uppercase hover:bg-emerald-500/25 transition cursor-pointer"
+          >
+            ▲ Sim Buy Order
+          </button>
+          <button
+            id="btn-sim-sell"
+            type="button"
+            class="py-3 px-4 rounded-xl bg-rose-500/15 border border-rose-400/50 text-rose-300 font-mono text-xs font-bold uppercase hover:bg-rose-500/25 transition cursor-pointer"
+          >
+            ▼ Sim Sell Order
+          </button>
+        </div>
+
+        <!-- Simulated Execution Feed -->
+        <div>
+          <p class="text-xs font-mono text-slate-400 mb-2">Recent Simulated Events</p>
+          <div id="execution-log" class="space-y-2 max-h-56 overflow-y-auto pr-1 text-xs font-mono">
+            <div class="rounded-xl bg-[#06151c] border border-cyan-500/15 p-2.5 flex items-center justify-between">
+              <div>
+                <span class="text-emerald-400 font-semibold">[SIM BUY]</span>
+                <span class="text-white ml-1">XAUUSD 0.25 lot</span>
+              </div>
+              <span class="text-slate-400 text-[11px]">+$42.50 (Mock)</span>
+            </div>
+            <div class="rounded-xl bg-[#06151c] border border-cyan-500/15 p-2.5 flex items-center justify-between">
+              <div>
+                <span class="text-cyan-300 font-semibold">[GUARD]</span>
+                <span class="text-slate-300 ml-1">Spread check passed</span>
+              </div>
+              <span class="text-slate-500 text-[11px]">11 pts</span>
+            </div>
+            <div class="rounded-xl bg-[#06151c] border border-cyan-500/15 p-2.5 flex items-center justify-between">
+              <div>
+                <span class="text-rose-400 font-semibold">[SIM SELL]</span>
+                <span class="text-white ml-1">EURUSD 0.50 lot</span>
+              </div>
+              <span class="text-emerald-400 text-[11px]">+$19.80 (Mock)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    /**
+     * Scalpin EA — Precision Trade Control (UI Demo)
+     * Manages multi-step client access form, environment selection,
+     * top 01/02/03 mode tabs, and simulated command center dashboard.
+     */
+    (function () {
+      const state = {
+        step: 1,
+        broker: '',
+        platform: '',
+        environment: '',
+        accountNumber: '',
+        server: '',
+        accessCode: '',
+        authenticated: false,
+        activeTab: 'control',
+        botArmed: true,
+        symbol: 'XAUUSD',
+        timeframe: 'M1',
+        riskPct: 1.25,
+        simEquity: 12480.50,
+        simTrades: 142,
+        simWins: 97,
+        glowBoost: true,
+      };
+
+      // DOM References
+      const accessCard = document.getElementById('access-card');
+      const dashboardView = document.getElementById('dashboard-view');
+
+      const step1Panel = document.getElementById('step-1-panel');
+      const step2Panel = document.getElementById('step-2-panel');
+      const progBar1 = document.getElementById('prog-bar-1');
+      const progBar2 = document.getElementById('prog-bar-2');
+      const stepIndicatorText = document.getElementById('step-indicator-text');
+      const stepSummaryBadge = document.getElementById('step-summary-badge');
+
+      const brokerSelect = document.getElementById('broker-select');
+      const platformSelect = document.getElementById('platform-select');
+      const envButtons = Array.from(document.querySelectorAll('.env-btn'));
+      const envNote = document.getElementById('env-note');
+      const summaryEnvText = document.getElementById('summary-env-text');
+
+      const accountInput = document.getElementById('account-input');
+      const serverInput = document.getElementById('server-input');
+      const accessCodeInput = document.getElementById('access-code-input');
+      const btnToggleCode = document.getElementById('btn-toggle-code');
+
+      const feedbackBox = document.getElementById('form-feedback');
+      const feedbackText = document.getElementById('form-feedback-text');
+
+      const statusDot = document.getElementById('status-dot');
+      const statusLabel = document.getElementById('status-label');
+      const modePills = Array.from(document.querySelectorAll('.mode-pill'));
+
+      // Helper: Show non-blocking feedback banner
+      function showFeedback(message, type = 'error') {
+        feedbackBox.classList.remove('hidden', 'bg-rose-950/60', 'border-rose-400/40', 'text-rose-200', 'bg-cyan-950/60', 'border-cyan-400/40', 'text-cyan-200');
+        if (type === 'error') {
+          feedbackBox.classList.add('bg-rose-950/60', 'border-rose-400/40', 'text-rose-200');
+        } else {
+          feedbackBox.classList.add('bg-cyan-950/60', 'border-cyan-400/40', 'text-cyan-200');
+        }
+        feedbackText.textContent = message;
+      }
+
+      function clearFeedback() {
+        feedbackBox.classList.add('hidden');
+        feedbackText.textContent = '';
+      }
+
+      // Helper: Update top status indicator
+      function updateHeaderStatus() {
+        if (!state.authenticated) {
+          statusDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.85)]';
+          statusLabel.textContent = 'STANDBY';
+        } else if (state.botArmed) {
+          statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]';
+          statusLabel.textContent = 'SIM LIVE';
+        } else {
+          statusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.85)]';
+          statusLabel.textContent = 'PAUSED';
+        }
+      }
+
+      // Helper: Sync step visibility & progress indicator
+      function renderStepState() {
+        clearFeedback();
+
+        if (state.step === 1) {
+          step1Panel.classList.remove('hidden');
+          step2Panel.classList.add('hidden');
+          progBar1.className = 'h-1.5 rounded-full bg-cyan-400 shadow-[0_0_10px_rgba(23,232,240,0.6)] transition-all duration-300';
+          progBar2.className = 'h-1.5 rounded-full bg-slate-700/80 transition-all duration-300';
+          stepIndicatorText.textContent = '01 / Environment';
+          stepSummaryBadge.textContent = 'Step 1 of 2';
+        } else {
+          step1Panel.classList.add('hidden');
+          step2Panel.classList.remove('hidden');
+          progBar1.className = 'h-1.5 rounded-full bg-cyan-400/75 transition-all duration-300';
+          progBar2.className = 'h-1.5 rounded-full bg-cyan-400 shadow-[0_0_10px_rgba(23,232,240,0.6)] transition-all duration-300';
+          stepIndicatorText.textContent = '02 / Identity';
+          stepSummaryBadge.textContent = 'Step 2 of 2';
+
+          const b = state.broker || 'Broker';
+          const p = state.platform || 'Platform';
+          const e = state.environment || 'Runtime';
+          summaryEnvText.textContent = `${b} • ${p} • ${e}`;
+        }
+      }
+
+      // Helper: Highlight selected environment button
+      function renderEnvironmentSelection() {
+        envButtons.forEach((btn) => {
+          const isSelected = btn.dataset.env === state.environment;
+          if (isSelected) {
+            btn.className = 'env-btn p-4 rounded-xl bg-[#0b2733] border-2 border-cyan-400 shadow-[0_0_18px_rgba(23,232,240,0.22)] flex flex-col items-center justify-center gap-2 transition cursor-pointer';
+            btn.querySelector('span').className = 'text-xs font-semibold text-cyan-200';
+          } else {
+            btn.className = 'env-btn p-4 rounded-xl bg-[#071922] border border-cyan-500/25 hover:border-cyan-400/50 flex flex-col items-center justify-center gap-2 transition cursor-pointer';
+            btn.querySelector('span').className = 'text-xs font-medium text-slate-200';
+          }
+        });
+
+        if (state.environment === 'iOS' || state.environment === 'Android') {
+          envNote.textContent = `${state.environment} selected: UI simulation mode for mobile command & telemetry preview.`;
+        } else if (state.environment) {
+          envNote.textContent = `${state.environment} selected: Desktop terminal bridge profile configured for demo.`;
+        } else {
+          envNote.textContent = 'Select target runtime environment for session routing.';
+        }
+      }
+
+      // Helper: Switch active top/dashboard tab (control, analyze, execute)
+      function setActiveTab(tabName) {
+        state.activeTab = tabName;
+
+        modePills.forEach((pill) => {
+          const active = pill.dataset.modePill === tabName;
+          if (active) {
+            pill.className = 'mode-pill py-2.5 px-2 rounded-lg border text-xs font-mono tracking-wider uppercase flex items-center justify-center gap-1.5 transition cursor-pointer bg-cyan-400/15 border-cyan-400 text-cyan-200 font-semibold shadow-[0_0_15px_rgba(23,232,240,0.16)]';
+            pill.querySelector('span:first-child').className = 'text-cyan-400 font-bold';
+          } else {
+            pill.className = 'mode-pill py-2.5 px-2 rounded-lg border text-xs font-mono tracking-wider uppercase flex items-center justify-center gap-1.5 transition cursor-pointer bg-[#081b23] border-cyan-500/20 text-slate-400 hover:text-cyan-200 hover:border-cyan-400/40';
+            pill.querySelector('span:first-child').className = 'text-cyan-500/80 font-bold';
+          }
+        });
+
+        if (state.authenticated) {
+          document.querySelectorAll('.dash-tab-panel').forEach((panel) => {
+            panel.classList.add('hidden');
+          });
+          const targetPanel = document.getElementById(`tab-panel-${tabName}`);
+          if (targetPanel) {
+            targetPanel.classList.remove('hidden');
+          }
+        }
+      }
+
+      // Helper: Update dashboard KPIs
+      function renderDashboardStats() {
+        const winRate = ((state.simWins / Math.max(1, state.simTrades)) * 100).toFixed(1);
+        document.getElementById('kpi-equity').textContent = `$${state.simEquity.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        document.getElementById('kpi-winrate').textContent = `${winRate}%`;
+        document.getElementById('kpi-pair').textContent = `${state.symbol} • ${state.timeframe}`;
+
+        const engineEl = document.getElementById('kpi-engine');
+        const armedBtn = document.getElementById('btn-toggle-bot-armed');
+        if (state.botArmed) {
+          engineEl.textContent = 'ARMED';
+          engineEl.className = 'mt-1 text-sm sm:text-base font-bold font-mono text-emerald-400';
+          armedBtn.textContent = 'BOT ARMED';
+          armedBtn.className = 'px-3.5 py-2 rounded-xl bg-emerald-400/15 border border-emerald-400/50 text-emerald-300 font-mono text-xs font-bold hover:bg-emerald-400/25 transition cursor-pointer';
+        } else {
+          engineEl.textContent = 'PAUSED';
+          engineEl.className = 'mt-1 text-sm sm:text-base font-bold font-mono text-amber-400';
+          armedBtn.textContent = 'BOT PAUSED';
+          armedBtn.className = 'px-3.5 py-2 rounded-xl bg-amber-400/15 border border-amber-400/50 text-amber-300 font-mono text-xs font-bold hover:bg-amber-400/25 transition cursor-pointer';
+        }
+
+        updateHeaderStatus();
+      }
+
+      // Helper: Append entry to simulated execution log
+      function appendExecutionLog(side, pnlDelta) {
+        const logContainer = document.getElementById('execution-log');
+        const lot = document.getElementById('base-lot-input').value || '0.25';
+        const sym = document.getElementById('sim-symbol').value || state.symbol;
+        const entry = document.createElement('div');
+        entry.className = 'rounded-xl bg-[#06151c] border border-cyan-400/25 p-2.5 flex items-center justify-between';
+
+        const sideClass = side === 'BUY' ? 'text-emerald-400' : 'text-rose-400';
+        const pnlFormatted = `${pnlDelta >= 0 ? '+' : ''}$${pnlDelta.toFixed(2)} (Mock)`;
+        const pnlClass = pnlDelta >= 0 ? 'text-emerald-400' : 'text-rose-400';
+
+        entry.innerHTML = `
+          <div>
+            <span class="${sideClass} font-semibold">[SIM ${side}]</span>
+            <span class="text-white ml-1">${sym} ${lot} lot</span>
+          </div>
+          <span class="${pnlClass} text-[11px]">${pnlFormatted}</span>
+        `;
+        logContainer.prepend(entry);
+
+        state.simTrades += 1;
+        if (pnlDelta >= 0) {
+          state.simWins += 1;
+        }
+        state.simEquity = Math.max(100, state.simEquity + pnlDelta);
+        renderDashboardStats();
+      }
+
+      // Event Listeners: Broker & Platform
+      brokerSelect.addEventListener('change', (e) => {
+        state.broker = e.target.value;
+        clearFeedback();
+      });
+
+      platformSelect.addEventListener('change', (e) => {
+        state.platform = e.target.value;
+        clearFeedback();
+      });
+
+      // Event Listeners: Environment Buttons
+      envButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.environment = btn.dataset.env;
+          renderEnvironmentSelection();
+          clearFeedback();
+        });
+      });
+
+      // Step 1 -> Step 2
+      document.getElementById('btn-to-step-2').addEventListener('click', () => {
+        if (!state.broker) {
+          showFeedback('Please select a broker to continue.');
+          return;
+        }
+        if (!state.platform) {
+          showFeedback('Please select a trading platform.');
+          return;
+        }
+        if (!state.environment) {
+          showFeedback('Please choose where the bot is running (Windows, macOS, iOS, or Android).');
+          return;
+        }
+        state.step = 2;
+        renderStepState();
+      });
+
+      // Step 2 -> Step 1
+      document.getElementById('btn-back-step-1').addEventListener('click', () => {
+        state.step = 1;
+        renderStepState();
+      });
+
+      // Quick Demo Fill
+      document.getElementById('btn-quick-demo-fill').addEventListener('click', () => {
+        accountInput.value = '88492014';
+        serverInput.value = `${(state.broker || 'Exness').replace(/\s+/g, '')}-MT5Demo`;
+        accessCodeInput.value = 'DEMO-SCALPIN-01';
+        clearFeedback();
+      });
+
+      // Toggle Access Code Visibility
+      btnToggleCode.addEventListener('click', () => {
+        const isPassword = accessCodeInput.type === 'password';
+        accessCodeInput.type = isPassword ? 'text' : 'password';
+        btnToggleCode.textContent = isPassword ? 'Hide' : 'Show';
+      });
+
+      // Sign In -> Transition to Simulated Command Center Dashboard
+      document.getElementById('btn-sign-in').addEventListener('click', () => {
+        const acc = accountInput.value.trim();
+        const srv = serverInput.value.trim();
+        const code = accessCodeInput.value.trim();
+
+        if (!acc) {
+          showFeedback('Enter a trading account number (any sample ID works in UI Demo).');
+          return;
+        }
+        if (!srv) {
+          showFeedback('Enter a broker server name (e.g., Exness-MT5Real7).');
+          return;
+        }
+        if (!code) {
+          showFeedback('Enter an access code to enter the simulated command center.');
+          return;
+        }
+
+        state.accountNumber = acc;
+        state.server = srv;
+        state.accessCode = code;
+        state.authenticated = true;
+
+        document.getElementById('dash-session-title').textContent = `#${state.accountNumber} • ${state.server}`;
+        document.getElementById('dash-env-subtitle').textContent = `Broker: ${state.broker} • Platform: ${state.platform} • Runtime: ${state.environment}`;
+
+        accessCard.classList.add('hidden');
+        dashboardView.classList.remove('hidden');
+        setActiveTab(state.activeTab || 'control');
+        renderDashboardStats();
+      });
+
+      // Sign Out -> Return to Client Access Flow
+      document.getElementById('btn-disconnect').addEventListener('click', () => {
+        state.authenticated = false;
+        state.step = 1;
+        dashboardView.classList.add('hidden');
+        accessCard.classList.remove('hidden');
+        renderStepState();
+        updateHeaderStatus();
+      });
+
+      // Top Step/Mode Pills (01 Control, 02 Analyze, 03 Execute)
+      modePills.forEach((pill) => {
+        pill.addEventListener('click', () => {
+          const chosen = pill.dataset.modePill;
+          setActiveTab(chosen);
+          if (!state.authenticated) {
+            showFeedback(`Switched focus to ${chosen.toUpperCase()} preview. Complete Step 01 & 02 to open the full simulated workspace.`, 'info');
+          }
+        });
+      });
+
+      // Ambient Glow Toggle Button
+      document.getElementById('btn-ambient-toggle').addEventListener('click', () => {
+        state.glowBoost = !state.glowBoost;
+        document.body.style.opacity = state.glowBoost ? '1' : '0.94';
+      });
+
+      // Dashboard Controls
+      document.getElementById('btn-toggle-bot-armed').addEventListener('click', () => {
+        state.botArmed = !state.botArmed;
+        renderDashboardStats();
+      });
+
+      const riskSlider = document.getElementById('risk-slider');
+      const riskPctLabel = document.getElementById('risk-pct-label');
+      riskSlider.addEventListener('input', (e) => {
+        state.riskPct = parseFloat(e.target.value);
+        riskPctLabel.textContent = `${state.riskPct.toFixed(2)}%`;
+      });
+
+      document.getElementById('btn-apply-config').addEventListener('click', () => {
+        state.symbol = document.getElementById('sim-symbol').value;
+        state.timeframe = document.getElementById('sim-timeframe').value;
+        renderDashboardStats();
+        const toast = document.getElementById('config-saved-toast');
+        toast.classList.remove('hidden');
+        setTimeout(() => toast.classList.add('hidden'), 2200);
+      });
+
+      document.getElementById('btn-sim-buy').addEventListener('click', () => {
+        const delta = Number(((Math.random() * 85) - 22).toFixed(2));
+        appendExecutionLog('BUY', delta);
+      });
+
+      document.getElementById('btn-sim-sell').addEventListener('click', () => {
+        const delta = Number(((Math.random() * 85) - 24).toFixed(2));
+        appendExecutionLog('SELL', delta);
+      });
+
+      // Initial Render
+      renderEnvironmentSelection();
+      renderStepState();
+      updateHeaderStatus();
+    })();
+  </script>
+</body>
+</html>
