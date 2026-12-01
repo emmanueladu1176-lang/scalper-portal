@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scalper Access & Control Portal</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at top right, #0e3a42 0%, #061318 60%, #040d11 100%);
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      width: 100%;
+      max-width: 430px;
+      background: rgba(10, 28, 35, 0.85);
+      border: 1px solid rgba(45, 212, 191, 0.16);
+      border-radius: 12px;
+      padding: 6px;
+      margin-bottom: 16px;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+    }
+    .step-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      padding: 9px 6px;
+      border-radius: 8px;
+      text-align: center;
+      color: #64748b;
+      cursor: pointer;
+    }
+    .step-btn.active {
+      background: rgba(34, 211, 238, 0.12);
+      color: #ffffff;
+      border-color: rgba(34, 211, 238, 0.35);
+    }
+    .step-btn span { color: #22d3ee; margin-right: 4px; }
+
+    .card {
+      width: 100%;
+      max-width: 430px;
+      background: linear-gradient(180deg, rgba(13, 38, 46, 0.88) 0%, rgba(8, 23, 29, 0.96) 100%);
+      border: 1px solid rgba(45, 212, 191, 0.2);
+      border-radius: 18px;
+      padding: 24px 20px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.55);
+    }
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      color: #67e8f9;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    h1 { font-size: 26px; font-weight: 700; color: #ffffff; margin-bottom: 8px; }
+    .subtitle { font-size: 14px; line-height: 1.5; color: #94a3b8; margin-bottom: 20px; }
+
+    .progress { display: flex; gap: 8px; margin-bottom: 12px; }
+    .bar { height: 5px; flex: 1; border-radius: 99px; background: #1e293b; }
+    .bar.filled { background: #22d3ee; box-shadow: 0 0 10px rgba(34, 211, 238, 0.45); }
+    .substep { font-size: 13px; color: #94a3b8; margin-bottom: 18px; }
+    .substep span { color: #22d3ee; }
+
+    .field { margin-bottom: 15px; }
+    label { display: block; font-size: 13px; font-weight: 600; color: #e2e8f0; margin-bottom: 8px; }
+    .input-wrap {
+      display: flex;
+      align-items: center;
+      background: #08181f;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 12px;
+      padding: 0 14px;
+      height: 50px;
+    }
+    .input-wrap:focus-within { border-color: #22d3ee; }
+    .prefix { color: #22d3ee; margin-right: 10px; font-weight: bold; }
+    input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #ffffff;
+      font-size: 15px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .toggle-btn {
+      background: none;
+      border: none;
+      color: #22d3ee;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-secondary {
+      width: 100%;
+      height: 46px;
+      background: rgba(15, 38, 46, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 12px;
+      color: #e2e8f0;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    .btn-primary {
+      width: 100%;
+      height: 52px;
+      background: #22d3ee;
+      border: none;
+      border-radius: 12px;
+      color: #041014;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    .btn-danger {
+      width: 100%;
+      height: 48px;
+      background: rgba(248, 113, 113, 0.14);
+      border: 1px solid rgba(248, 113, 113, 0.45);
+      border-radius: 12px;
+      color: #fca5a5;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+
+    .error-msg { color: #f87171; font-size: 13px; margin-top: 10px; min-height: 18px; }
+    .ok-msg { color: #34d399; font-size: 13px; margin-top: 10px; min-height: 18px; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .stat-box {
+      background: #08181f;
+      border: 1px solid rgba(45, 212, 191, 0.15);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .stat-label { font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+    .stat-val { font-size: 18px; font-weight: 700; color: #ffffff; }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+    .badge-live { background: rgba(52, 211, 153, 0.15); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.35); }
+    .badge-paused { background: rgba(251, 191, 36, 0.15); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.35); }
+
+    .hidden { display: none; }
+    .footer-note { text-align: center; font-size: 12px; color: #64748b; margin-top: 16px; }
+  </style>
+</head>
+<body>
+
+  <div class="stepper mono">
+    <button type="button" class="step-btn active" data-stage="1" id="nav-1"><span>01</span>CONTROL</button>
+    <button type="button" class="step-btn" data-stage="2" id="nav-2"><span>02</span>ANALYZE</button>
+    <button type="button" class="step-btn" data-stage="3" id="nav-3"><span>03</span>EXECUTE</button>
+  </div>
+
+  <!-- STAGE 1: CONTROL / IDENTITY -->
+  <div class="card" id="stage-1">
+    <div class="eyebrow mono">Authorized Client Access</div>
+    <h1>Secure access</h1>
+    <p class="subtitle">Connect a registered trading account. The access code is issued by your administrator.</p>
+
+    <div class="progress">
+      <div class="bar filled"></div>
+      <div class="bar filled"></div>
+      <div class="bar"></div>
+    </div>
+    <div class="substep mono"><span>02</span> / Identity</div>
+
+    <form id="accessForm">
+      <div class="field">
+        <label for="account">Account number</label>
+        <div class="input-wrap">
+          <span class="prefix mono">#</span>
+          <input id="account" type="text" inputmode="numeric" placeholder="Account number" required />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="server">Server</label>
+        <div class="input-wrap">
+          <span class="prefix mono">~</span>
+          <input id="server" type="text" placeholder="Server" required />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="code">Access code</label>
+        <div class="input-wrap">
+          <span class="prefix mono">*</span>
+          <input id="code" type="password" placeholder="Access code" required />
+          <button type="button" class="toggle-btn" id="toggleCode">Show</button>
+        </div>
+      </div>
+
+      <div class="error-msg" id="authError"></div>
+      <button type="submit" class="btn-primary">Sign in &nearr;</button>
+    </form>
+
+    <div class="footer-note">Use the access code from your administrator.</div>
+  </div>
+
+  <!-- STAGE 2: ANALYZE (LIVE TELEMETRY) -->
+  <div class="card hidden" id="stage-2">
+    <div class="eyebrow mono">Live Account Telemetry</div>
+    <h1>Account Overview</h1>
+    <p class="subtitle mono" id="connectedMeta">Account #-- &bull; Server --</p>
+
+    <div id="botStatusBadge" class="badge badge-live mono">BOT ENGINE: ACTIVE</div>
+
+    <div class="stats-grid mono">
+      <div class="stat-box">
+        <div class="stat-label">Balance</div>
+        <div class="stat-val" id="statBalance">$0.00</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Equity</div>
+        <div class="stat-val" id="statEquity">$0.00</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Open Positions</div>
+        <div class="stat-val" id="statPositions">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Lot Size</div>
+        <div class="stat-val" id="statLot">0.01</div>
+      </div>
+    </div>
+
+    <div class="ok-msg mono" id="lastSync">Synced just now</div>
+    <button type="button" class="btn-primary" onclick="switchStage(3)">Go to Execution Controls &rarr;</button>
+    <button type="button" class="btn-secondary" onclick="refreshTelemetry()">Refresh Now</button>
+  </div>
+
+  <!-- STAGE 3: EXECUTE (BOT CONTROLS) -->
+  <div class="card hidden" id="stage-3">
+    <div class="eyebrow mono">Execution & Risk</div>
+    <h1>Bot Controls</h1>
+    <p class="subtitle">Toggle automated execution and update the default scalping lot size sent to your EA.</p>
+
+    <div class="field">
+      <label for="lotInput">Scalping Lot Size (0.01 – 50.00)</label>
+      <div class="input-wrap">
+        <span class="prefix mono">L</span>
+        <input id="lotInput" type="number" step="0.01" min="0.01" max="50" value="0.01" />
+      </div>
+      <button type="button" class="btn-secondary" onclick="saveLotSize()">Save Lot Size</button>
+    </div>
+
+    <button type="button" class="btn-primary" id="toggleBotBtn" onclick="toggleBotState()">Pause Automated Bot</button>
+    <button type="button" class="btn-secondary" onclick="switchStage(2)">&larr; Back to Telemetry</button>
+    <button type="button" class="btn-danger" onclick="disconnectSession()">Sign Out</button>
+
+    <div class="ok-msg" id="execStatus"></div>
+  </div>
+
+  <script>
+    let sessionToken = null;
+    let botRunningState = true;
+    let pollTimer = null;
+
+    const API_BASE = window.location.origin;
+    const codeInput = document.getElementById('code');
+    const toggleCodeBtn = document.getElementById('toggleCode');
+    const authError = document.getElementById('authError');
+
+    toggleCodeBtn.addEventListener('click', () => {
+      const hidden = codeInput.type === 'password';
+      codeInput.type = hidden ? 'text' : 'password';
+      toggleCodeBtn.textContent = hidden ? 'Hide' : 'Show';
+    });
+
+    document.querySelectorAll('.step-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = Number(btn.dataset.stage);
+        if (target > 1 && !sessionToken) {
+          authError.textContent = 'Sign in with a valid account and access code first.';
+          return;
+        }
+        switchStage(target);
+      });
+    });
+
+    function switchStage(stage) {
+      [1, 2, 3].forEach(n => {
+        document.getElementById(`stage-${n}`).classList.toggle('hidden', n !== stage);
+        document.getElementById(`nav-${n}`).classList.toggle('active', n === stage);
+      });
+    }
+
+    document.getElementById('accessForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      authError.textContent = '';
+
+      const payload = {
+        accountNumber: document.getElementById('account').value.trim(),
+        server: document.getElementById('server').value.trim(),
+        accessCode: codeInput.value.trim()
+      };
+
+      try {
+        const res = await fetch(`${API_BASE}/api/auth/connect`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || 'Trading engine is temporarily unavailable. Load failed');
+        }
+
+        sessionToken = data.token;
+        renderTelemetry(data);
+        switchStage(2);
+        startPolling();
+      } catch (err) {
+        authError.textContent = err.message;
+      }
+    });
+
+    function renderTelemetry(data) {
+      document.getElementById('connectedMeta').textContent =
+        `Account #${data.accountNumber} • Server ${data.server}`;
+
+      const t = data.telemetry || {};
+      const c = data.controls || {};
+      botRunningState = Boolean(c.runBot);
+
+      document.getElementById('statBalance').textContent = `$${Number(t.balance || 0).toFixed(2)}`;
+      document.getElementById('statEquity').textContent = `$${Number(t.equity || 0).toFixed(2)}`;
+      document.getElementById('statPositions').textContent = String(t.openPositions ?? 0);
+      document.getElementById('statLot').textContent = Number(c.lotSize ?? 0.01).toFixed(2);
+      document.getElementById('lotInput').value = Number(c.lotSize ?? 0.01).toFixed(2);
+
+      const badge = document.getElementById('botStatusBadge');
+      const toggleBtn = document.getElementById('toggleBotBtn');
+      if (botRunningState) {
+        badge.className = 'badge badge-live mono';
+        badge.textContent = 'BOT ENGINE: ACTIVE';
+        toggleBtn.textContent = 'Pause Automated Bot';
+      } else {
+        badge.className = 'badge badge-paused mono';
+        badge.textContent = 'BOT ENGINE: PAUSED';
+        toggleBtn.textContent = 'Resume Automated Bot';
+      }
+
+      document.getElementById('lastSync').textContent =
+        `Synced at ${new Date().toLocaleTimeString()}`;
+    }
+
+    async function refreshTelemetry() {
+      if (!sessionToken) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/telemetry`, {
+          headers: { Authorization: `Bearer ${sessionToken}` }
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Sync failed');
+        renderTelemetry(data);
+      } catch (err) {
+        document.getElementById('lastSync').style.color = '#f87171';
+        document.getElementById('lastSync').textContent = err.message;
+      }
+    }
+
+    async function saveLotSize() {
+      const lotSize = Number(document.getElementById('lotInput').value);
+      const statusEl = document.getElementById('execStatus');
+      try {
+        const res = await fetch(`${API_BASE}/api/bot/config`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${sessionToken}`
+          },
+          body: JSON.stringify({ lotSize })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not update lot size');
+        document.getElementById('statLot').textContent = Number(data.lotSize).toFixed(2);
+        statusEl.className = 'ok-msg';
+        statusEl.textContent = `Lot size updated to ${Number(data.lotSize).toFixed(2)}`;
+      } catch (err) {
+        statusEl.className = 'error-msg';
+        statusEl.textContent = err.message;
+      }
+    }
+
+    async function toggleBotState() {
+      const nextState = !botRunningState;
+      const statusEl = document.getElementById('execStatus');
+      try {
+        const res = await fetch(`${API_BASE}/api/bot/toggle`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${sessionToken}`
+          },
+          body: JSON.stringify({ runBot: nextState })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Toggle failed');
+        botRunningState = Boolean(data.runBot);
+        refreshTelemetry();
+        statusEl.className = 'ok-msg';
+        statusEl.textContent = botRunningState ? 'Automated bot enabled.' : 'Automated bot paused.';
+      } catch (err) {
+        statusEl.className = 'error-msg';
+        statusEl.textContent = err.message;
+      }
+    }
+
+    function startPolling() {
+      clearInterval(pollTimer);
+      pollTimer = setInterval(refreshTelemetry, 5000);
+    }
+
+    function disconnectSession() {
+      clearInterval(pollTimer);
+      sessionToken = null;
+      switchStage(1);
+    }
+  </script>
+</body>
+</html>
